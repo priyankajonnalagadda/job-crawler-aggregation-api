@@ -1,0 +1,38 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model Job {
+  id          String   @id @default(cuid())
+  title       String
+  company     String?
+  location    String?
+  description String?
+  url         String   @unique
+  source      String
+  employmentType String?
+  tags        String[] @default([])
+  publishedAt DateTime?
+  contentHash String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([title])
+  @@index([company])
+  @@index([location])
+  @@index([publishedAt])
+}
+model CrawlRun {
+  id          String   @id @default(cuid())
+  source      String
+  status      String
+  fetched     Int      @default(0)
+  inserted    Int      @default(0)
+  duplicates  Int      @default(0)
+  error       String?
+  startedAt   DateTime @default(now())
+  finishedAt  DateTime?
+  @@index([startedAt])
+}
