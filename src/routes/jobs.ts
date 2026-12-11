@@ -1,5 +1,6 @@
 
 import { Router, Request, Response, NextFunction } from "express";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../db";
 
@@ -7,9 +8,10 @@ export const jobsRouter = Router();
 
 // Validate query parameters
 const jobsQuerySchema = z.object({
-  q: z.string().optional(),
-  location: z.string().optional(),
-  company: z.string().optional(),
+  q: z.string().trim().optional(),
+  search: z.string().trim().optional(),
+  location: z.string().trim().optional(),
+  company: z.string().trim().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   sort: z.enum(["newest", "oldest"]).default("newest"),
@@ -30,24 +32,45 @@ jobsRouter.get(
         });
       }
 
-      const query = parsed.data;
+      const {
+        q,
+        search,
+        location,
+        company,
+        page,
+        limit,
+        sort,
+      } = parsed.data;
 
-      const { q, location, company, page, limit, sort } = query;
+      // Support both ?q=python and ?search=python
+      const searchTerm = search || q;
 
-      const where: any = {};
+      const where: Prisma.JobWhereInput = {};
 
-      // General search
-      if (q) {
+      // General search across multiple fields
+      if (searchTerm) {
         where.OR = [
           {
             title: {
-              contains: q,
+              contains: searchTerm,
               mode: "insensitive",
             },
           },
           {
             description: {
-              contains: q,
+              contains: searchTerm,
+              mode: "insensitive",
+            },
+          },
+          {
+            company: {
+              contains: searchTerm,
+              mode: "insensitive",
+            },
+          },
+          {
+            location: {
+              contains: searchTerm,
               mode: "insensitive",
             },
           },
@@ -72,7 +95,7 @@ jobsRouter.get(
 
       const skip = (page - 1) * limit;
 
-      // Fetch jobs and total count
+      // Fetch jobs and total count simultaneously
       const [items, total] = await Promise.all([
         prisma.job.findMany({
           where,
@@ -109,9 +132,11 @@ jobsRouter.get(
   "/:id",
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const jobId = String(req.params.id);
+
       const job = await prisma.job.findUnique({
         where: {
-        id: String(req.params.id),
+          id: jobId,
         },
       });
 
